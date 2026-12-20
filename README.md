@@ -6,7 +6,9 @@ A standalone Node.js/Express server that proxies image downloads to bypass CORS 
 
 - ✅ CORS bypass for image downloads
 - ✅ Origin restriction (configurable via environment variables)
-- ✅ URL validation and security checks
+- ✅ Accepts images from links without a file extension, judged by the file itself
+- ✅ Blocks private and internal addresses, including after redirects
+- ✅ A reason with every failure
 - ✅ File size limit (10MB)
 - ✅ Content type validation
 - ✅ 30-second request timeout
@@ -15,7 +17,7 @@ A standalone Node.js/Express server that proxies image downloads to bypass CORS 
 
 ## Prerequisites
 
-- Node.js 18+ (or Node.js 16+ with fetch support)
+- Node.js 18.17+
 - npm or yarn
 
 ## Installation
@@ -44,6 +46,12 @@ npm run dev
 ```
 
 The server will start on `http://localhost:3000` (or the port specified in `PORT` environment variable).
+
+Run the tests:
+
+```bash
+npm test
+```
 
 ## Building for Production
 
@@ -85,6 +93,19 @@ GET /?url=<image_url>
 ```
 http://localhost:3000/?url=https://example.com/image.jpg
 ```
+
+### Failures
+
+Failed requests return JSON such as `{ "error": "...", "reason": "page_link" }`.
+
+| Reason | Meaning | Status |
+|---|---|---|
+| `page_link` | The link opens a web page | 400 |
+| `not_an_image` | Not a web link, or the file is not an image | 400 |
+| `too_large` | Over `MAX_FILE_SIZE` | 413 |
+| `http_error` | The site answered with an error, such as 403 or 404 | Same as the site |
+| `timeout` | No answer in time | 504 |
+| `blocked_or_network` | The site could not be reached, or the address is private | 502 or 400 |
 
 ### Health Check
 
@@ -345,7 +366,8 @@ REQUEST_TIMEOUT=30000
 
 - **CORS Origin Restriction**: The server only accepts requests from origins specified in `ALLOWED_ORIGINS` environment variable. Make sure to configure this properly.
 - **URL Validation**: The server only accepts HTTP/HTTPS URLs
-- **File Size Limit**: File size is limited (configurable via `MAX_FILE_SIZE`, default: 10MB)
+- **Private Addresses**: The address is checked as the connection is made, for the link and every redirect
+- **File Size Limit**: The download stops once the limit is passed (configurable via `MAX_FILE_SIZE`, default: 10MB)
 - **Content Type Validation**: Content type validation ensures only images are proxied
 - **Request Timeout**: Request timeout prevents hanging requests (configurable via `REQUEST_TIMEOUT`, default: 30 seconds)
 - **Environment Variables**: Sensitive configuration (like allowed origins) is stored in `.env` file, which is excluded from version control
