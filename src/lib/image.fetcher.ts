@@ -181,7 +181,6 @@ export function createImageFetcher(options: ImageFetcherOptions) {
             "Sec-Fetch-Dest": "image",
             "Sec-Fetch-Mode": "no-cors",
             "Sec-Fetch-Site": "cross-site",
-            Referer: image_url.origin,
           },
         });
 

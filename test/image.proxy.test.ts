@@ -161,6 +161,11 @@ test("recognises SVG but not a web page that contains one", () => {
   assert.equal(detectImageType(Buffer.from("<!doctype html><body><svg></svg>")), null);
 });
 
+test("does not claim to come from the image's own site", async () => {
+  await ask(`${source_url}/generic`);
+  assert.equal(last_headers.referer, undefined);
+});
+
 test("refuses other sites", async () => {
   for (const origin of [null, "https://example.com", `${SITE}.evil.com`]) {
     const { response } = await ask(`${source_url}/generic`, urls.open, origin);
