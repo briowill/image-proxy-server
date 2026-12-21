@@ -96,7 +96,7 @@ http://localhost:3000/?url=https://example.com/image.jpg
 
 ### Failures
 
-Failed requests return JSON such as `{ "error": "...", "reason": "page_link" }`.
+Failed requests return JSON such as `{ "error": "...", "reason": "page_link" }`. When the site sent a `Retry-After` header, as with a 429, the JSON also has `retry_after`: the number of seconds it asked us to wait.
 
 | Reason | Meaning | Status |
 |---|---|---|
@@ -144,6 +144,8 @@ REQUEST_TIMEOUT=30000
 - **`MAX_FILE_SIZE`** (optional): Maximum file size in bytes. Defaults to `10485760` (10MB).
 
 - **`REQUEST_TIMEOUT`** (optional): Request timeout in milliseconds. Defaults to `30000` (30 seconds).
+
+- **`CONTACT`** (optional): A contact page or `mailto:` address for site owners. Requests to Wikimedia sites send `OrderProImageProxy/1.1 (<CONTACT>)` as the User-Agent, because Wikimedia refuses bots that pose as browsers. Other sites get a browser User-Agent. Defaults to the image downloader page.
 
 **Security Note:** The `ALLOWED_ORIGINS` environment variable is required. If not set, the server will reject all requests. Make sure to set this in your `.env` file before running the server.
 

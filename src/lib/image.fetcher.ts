@@ -13,7 +13,14 @@ export type FailureReason =
 
 export type ImageFetchResult =
   | { ok: true; content_type: string; body: Buffer }
-  | { ok: false; status: number; reason: FailureReason; error: string };
+  | {
+      ok: false;
+      status: number;
+      reason: FailureReason;
+      error: string;
+      /** Seconds the site asked us to wait, from its Retry-After header. */
+      retry_after?: number;
+    };
 
 export interface ImageFetcherOptions {
   max_file_size: number;
@@ -21,9 +28,17 @@ export interface ImageFetcherOptions {
   timeout_ms: number;
   /** Tests replace this so they can use a server on localhost. */
   is_blocked_address?: (address: string) => boolean;
+  /** A page or email where site owners can reach us. Sent to sites that ask bots to name themselves. */
+  contact?: string;
 }
 
 const MAX_REDIRECTS = 5;
+const DEFAULT_CONTACT = "https://www.orderproanalytics.com/image-downloader";
+const BROWSER_USER_AGENT =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36";
+// Wikimedia refuses bots that pose as a browser and asks them for a name and a
+// contact instead: https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy
+const NAMED_BOT_HOSTS = /(^|\.)(wikimedia|wikipedia|wikidata|mediawiki)\.org$/i;
 const REDIRECT_STATUSES = [301, 302, 303, 307, 308];
 const BLOCKED_ADDRESS_CODE = "EBLOCKEDADDRESS";
 const TIMEOUT_CODES = [
@@ -65,6 +80,13 @@ blocked_ipv6.addSubnet("2001::", 32, "ipv6");
 blocked_ipv6.addSubnet("2001:db8::", 32, "ipv6");
 blocked_ipv6.addSubnet("2002::", 16, "ipv6");
 
+/** The User-Agent for one request: our own name for sites that ask for it. */
+export function userAgentFor(url: URL, contact = DEFAULT_CONTACT): string {
+  return NAMED_BOT_HOSTS.test(url.hostname)
+    ? `OrderProImageProxy/1.1 (${contact})`
+    : BROWSER_USER_AGENT;
+}
+
 /** True for any address that is not on the public internet. */
 export function isPrivateAddress(address: string): boolean {
   if (net.isIPv4(address)) return blocked_ranges.check(address, "ipv4");
@@ -101,8 +123,19 @@ export function detectImageType(bytes: Buffer): string | null {
   return null;
 }
 
-function failure(status: number, reason: FailureReason, error: string): ImageFetchResult {
+type ImageFetchFailure = Extract<ImageFetchResult, { ok: false }>;
+
+function failure(status: number, reason: FailureReason, error: string): ImageFetchFailure {
   return { ok: false, status, reason, error };
+}
+
+/** Reads Retry-After, which is either a number of seconds or a date. */
+export function parseRetryAfter(value: string | null, now = Date.now()): number | undefined {
+  if (!value) return undefined;
+  const trimmed = value.trim();
+  if (/^\d+$/.test(trimmed)) return Number(trimmed);
+  const date = Date.parse(trimmed);
+  return Number.isNaN(date) ? undefined : Math.max(0, Math.ceil((date - now) / 1000));
 }
 
 /** Finds an error code on an error or anywhere in its chain of causes. */
@@ -173,8 +206,7 @@ export function createImageFetcher(options: ImageFetcherOptions) {
           signal,
           redirect: "manual",
           headers: {
-            "User-Agent":
-              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36",
+            "User-Agent": userAgentFor(current_url, options.contact),
             Accept: "image/webp,image/apng,image/*,*/*;q=0.8",
             "Accept-Language": "en-US,en;q=0.9",
             "Cache-Control": "no-cache",
@@ -192,11 +224,13 @@ export function createImageFetcher(options: ImageFetcherOptions) {
         }
         if (!response.ok) {
           await response.body?.cancel();
-          return failure(
+          const result = failure(
             response.status >= 400 ? response.status : 502,
             "http_error",
             `Failed to fetch image: ${response.status} ${response.statusText}`.trim()
           );
+          const retry_after = parseRetryAfter(response.headers.get("retry-after"));
+          return retry_after === undefined ? result : { ...result, retry_after };
         }
         return await readImage(response, options.max_file_size);
       }

@@ -57,7 +57,8 @@ export function createApp({ allowed_origins, ...fetcher_options }: AppOptions) {
 
   /**
    * Downloads one image and passes it on: GET /?url=<image_url>
-   * Failures return { error, reason }, where reason is a FailureReason.
+   * Failures return { error, reason }, where reason is a FailureReason, and
+   * retry_after (seconds) when the site sent a Retry-After header.
    */
   app.get("/", checkOrigin, async (req: Request, res: Response): Promise<void> => {
     const image_url = req.query.url;
@@ -81,7 +82,9 @@ export function createApp({ allowed_origins, ...fetcher_options }: AppOptions) {
         log_context: "image-proxy",
         build_version: "1.1.0",
       });
-      res.status(result.status).json({ error: result.error, reason: result.reason });
+      res
+        .status(result.status)
+        .json({ error: result.error, reason: result.reason, retry_after: result.retry_after });
       return;
     }
 

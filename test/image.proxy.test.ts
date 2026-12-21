@@ -3,7 +3,7 @@ import http from "node:http";
 import { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import { createApp } from "../src/app";
-import { detectImageType, isPrivateAddress } from "../src/lib/image.fetcher";
+import { detectImageType, isPrivateAddress, parseRetryAfter, userAgentFor } from "../src/lib/image.fetcher";
 
 const SITE = "https://www.orderproanalytics.com";
 const MAX_FILE_SIZE = 1024 * 1024;
@@ -56,6 +56,9 @@ before(async () => {
         return send(200, "text/html; charset=utf-8", "<!doctype html><title>Hi</title>");
       case "/data.json":
         return send(200, "application/json", '{"a":1}');
+      case "/busy.jpg":
+        res.writeHead(429, { "Content-Type": "text/plain", "Retry-After": "30" });
+        return res.end("slow down");
       case "/403.jpg":
         return send(403, "text/plain", "no");
       case "/redirect":
@@ -164,6 +167,30 @@ test("recognises SVG but not a web page that contains one", () => {
 test("does not claim to come from the image's own site", async () => {
   await ask(`${source_url}/generic`);
   assert.equal(last_headers.referer, undefined);
+});
+
+test("passes on how long a busy site asked us to wait", async () => {
+  const { response, json } = await ask(`${source_url}/busy.jpg`);
+  assert.equal(response.status, 429);
+  assert.deepEqual(json, {
+    error: "Failed to fetch image: 429 Too Many Requests",
+    reason: "http_error",
+    retry_after: 30,
+  });
+  const now = Date.parse("2026-12-21T10:00:00Z");
+  assert.equal(parseRetryAfter("Mon, 21 Dec 2026 10:01:30 GMT", now), 90);
+  assert.equal(parseRetryAfter("Mon, 21 Dec 2026 09:00:00 GMT", now), 0);
+  assert.equal(parseRetryAfter("soon", now), undefined);
+  assert.equal(parseRetryAfter(null, now), undefined);
+});
+
+test("names itself to Wikimedia, which refuses bots posing as browsers", () => {
+  for (const link of ["https://upload.wikimedia.org/a.jpg", "https://en.wikipedia.org/a.jpg"]) {
+    assert.equal(userAgentFor(new URL(link), "mailto:x@example.com"), "OrderProImageProxy/1.1 (mailto:x@example.com)", link);
+  }
+  for (const link of ["https://example.com/a.jpg", "https://notwikipedia.org/a.jpg"]) {
+    assert.match(userAgentFor(new URL(link)), /^Mozilla/, link);
+  }
 });
 
 test("refuses other sites", async () => {
