@@ -8,6 +8,7 @@ A standalone Node.js/Express server that proxies image downloads to bypass CORS 
 - ✅ Origin restriction (configurable via environment variables)
 - ✅ Accepts images from links without a file extension, judged by the file itself
 - ✅ Blocks private and internal addresses, including after redirects
+- ✅ Refuses adult sites, listed in `src/lib/blocked.sites.ts`, including after redirects
 - ✅ A reason with every failure
 - ✅ File size limit (20MB)
 - ✅ Content type validation
@@ -105,7 +106,7 @@ Failed requests return JSON such as `{ "error": "...", "reason": "page_link" }`.
 | `too_large` | Over `MAX_FILE_SIZE` | 413 |
 | `http_error` | The site answered with an error, such as 403 or 404 | Same as the site |
 | `timeout` | No answer in time | 504 |
-| `blocked_or_network` | The site could not be reached, or the address is private | 502 or 400 |
+| `blocked_or_network` | The site could not be reached, the address is private, or it is an adult site | 502, 400 or 403 |
 
 ### Health Check
 

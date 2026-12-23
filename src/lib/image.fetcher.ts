@@ -1,6 +1,7 @@
 import dns from "dns";
 import net from "net";
 import { Agent, fetch } from "undici";
+import { isBlockedSite } from "./blocked.sites";
 
 /** Why an image could not be fetched. The website logs these values as they are. */
 export type FailureReason =
@@ -196,6 +197,10 @@ export function createImageFetcher(options: ImageFetcherOptions) {
       for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
         if (!["http:", "https:"].includes(current_url.protocol)) {
           return failure(400, "not_an_image", "Only HTTP and HTTPS URLs are allowed");
+        }
+        // Inside the loop, so a redirect or short link cannot lead to one either.
+        if (isBlockedSite(current_url.hostname)) {
+          return failure(403, "blocked_or_network", "This site is not supported");
         }
         // Connections to a plain IP address skip the DNS lookup, so check here.
         const host = current_url.hostname.replace(/^\[|\]$/g, "");

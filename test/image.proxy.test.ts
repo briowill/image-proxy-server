@@ -3,6 +3,7 @@ import http from "node:http";
 import { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import { createApp } from "../src/app";
+import { isBlockedSite } from "../src/lib/blocked.sites";
 import { detectImageType, isPrivateAddress, parseRetryAfter, userAgentFor } from "../src/lib/image.fetcher";
 
 const SITE = "https://www.orderproanalytics.com";
@@ -66,6 +67,9 @@ before(async () => {
         return res.end();
       case "/redirect-private":
         res.writeHead(302, { Location: "http://169.254.169.254/latest/meta-data" });
+        return res.end();
+      case "/redirect-adult":
+        res.writeHead(302, { Location: "https://cdn.onlyfans.com/a.jpg" });
         return res.end();
       case "/loop":
         res.writeHead(302, { Location: "/loop" });
@@ -165,6 +169,23 @@ test("never connects to private addresses", async () => {
   }
   const redirected = await ask(`${source_url}/redirect-private`);
   assert.equal(redirected.json.error, "This address is not allowed");
+});
+
+test("refuses adult sites, including after a redirect", async () => {
+  for (const link of ["https://cdni.pornpics.com/a.jpg", "https://CDN.OnlyFans.com./a.jpg", `${source_url}/redirect-adult`]) {
+    const { response, json } = await ask(link);
+    assert.equal(response.status, 403, link);
+    assert.deepEqual(json, { error: "This site is not supported", reason: "blocked_or_network" }, link);
+  }
+});
+
+test("tells adult sites from others with similar names", () => {
+  for (const host of ["imx.to", "image.imx.to", "wimg.rule34.xxx", "i3.hentaifoxcd.com", "e-hentai.org", "images03-fame.gammacdn.com"]) {
+    assert.equal(isBlockedSite(host), true, host);
+  }
+  for (const host of ["cdn.shopify.com", "m.media-amazon.com", "notimx.to", "imx.to.example.com", "www.xxxlutz.at", "www.vapornation.com", "www.ville-pornic.fr", "www.essex.ac.uk", "sussex.com", "onlyfans.com.example.org"]) {
+    assert.equal(isBlockedSite(host), false, host);
+  }
 });
 
 test("tells private addresses from public ones", () => {
