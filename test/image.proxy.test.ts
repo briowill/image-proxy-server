@@ -186,6 +186,8 @@ test("tells adult sites from others with similar names", () => {
   for (const host of ["cdn.shopify.com", "m.media-amazon.com", "notimx.to", "imx.to.example.com", "www.xxxlutz.at", "www.vapornation.com", "www.ville-pornic.fr", "www.essex.ac.uk", "sussex.com", "onlyfans.com.example.org"]) {
     assert.equal(isBlockedSite(host), false, host);
   }
+  // Longer than DNS allows, so refused without being matched.
+  assert.equal(isBlockedSite("a.".repeat(5000) + "com"), true);
 });
 
 test("tells private addresses from public ones", () => {

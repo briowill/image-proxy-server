@@ -79,8 +79,16 @@ const ADULT_ENDINGS = /\.(adult|porn|sex|xxx)$/;
 // of shops such as XXXLutz.
 const ADULT_WORDS = /(?<!va)porn(?!ic)|hentai|rule34|nsfw/;
 
-/** True when the proxy should not download from this host. */
+// DNS allows 253 characters, plus an optional final dot.
+const MAX_HOST_LENGTH = 254;
+
+/**
+ * True when the proxy should not download from this host. Names too long to
+ * exist are refused first, since matching a huge one would hold up the server.
+ */
 export function isBlockedSite(hostname: string): boolean {
+  if (hostname.length > MAX_HOST_LENGTH) return true;
+
   // "example.com." with a final dot reaches the same site.
   const host = hostname.toLowerCase().replace(/\.+$/, "");
   if (ADULT_ENDINGS.test(host) || ADULT_WORDS.test(host)) return true;
