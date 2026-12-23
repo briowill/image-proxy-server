@@ -20,6 +20,8 @@ export type ImageFetchResult =
       error: string;
       /** Seconds the site asked us to wait, from its Retry-After header. */
       retry_after?: number;
+      /** Bytes in a file that is too large, when the site said so. */
+      file_size?: number;
     };
 
 export interface ImageFetcherOptions {
@@ -249,15 +251,20 @@ async function readImage(
   response: Awaited<ReturnType<typeof fetch>>,
   max_file_size: number
 ): Promise<ImageFetchResult> {
-  const too_large = failure(
-    413,
-    "too_large",
-    `Image file size exceeds ${Math.round(max_file_size / 1024 / 1024)}MB limit`
-  );
+  const stated_size = Number(response.headers.get("content-length"));
+  const too_large: ImageFetchFailure = {
+    ...failure(
+      413,
+      "too_large",
+      `Image file size exceeds ${Math.round(max_file_size / 1024 / 1024)}MB limit`
+    ),
+    // Reading stops at the limit, so only the site can tell us the full size.
+    ...(stated_size > max_file_size ? { file_size: stated_size } : {}),
+  };
   const header_type = response.headers.get("content-type") ?? "";
   let content_type = header_type.toLowerCase().startsWith("image/") ? header_type : null;
 
-  if (content_type && Number(response.headers.get("content-length")) > max_file_size) {
+  if (content_type && stated_size > max_file_size) {
     await response.body?.cancel();
     return too_large;
   }

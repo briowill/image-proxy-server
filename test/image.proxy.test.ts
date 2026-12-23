@@ -76,6 +76,13 @@ before(async () => {
         const timer = setInterval(() => res.write(Buffer.alloc(256 * 1024)), 1);
         return void res.on("close", () => clearInterval(timer));
       }
+      case "/big-stated.jpg":
+      case "/big-generic":
+        res.writeHead(200, {
+          "Content-Type": req.url === "/big-generic" ? "application/octet-stream" : "image/png",
+          "Content-Length": 2 * MAX_FILE_SIZE,
+        });
+        return res.end(Buffer.concat([PNG, Buffer.alloc(2 * MAX_FILE_SIZE - PNG.length)]));
       case "/slow.jpg":
         return; // Never answers.
       default:
@@ -109,6 +116,16 @@ test("saves images whatever the link or file type looks like", async () => {
     assert.equal(response.headers.get("access-control-allow-origin"), SITE);
     assert.deepEqual(body, PNG);
   }
+});
+
+test("gives the size of a file that is too large when the site states it", async () => {
+  for (const path of ["/big-stated.jpg", "/big-generic"]) {
+    const { response, json } = await ask(source_url + path);
+    assert.equal(response.status, 413, path);
+    assert.equal(json.file_size, 2 * MAX_FILE_SIZE, path);
+  }
+  const { json } = await ask(`${source_url}/big.jpg`);
+  assert.equal("file_size" in json, false);
 });
 
 test("gives a reason for each kind of failure", async () => {

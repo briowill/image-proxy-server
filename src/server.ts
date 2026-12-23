@@ -12,7 +12,7 @@ const app = createApp({
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean),
-  max_file_size: parseInt(process.env.MAX_FILE_SIZE || "", 10) || 10 * 1024 * 1024,
+  max_file_size: parseInt(process.env.MAX_FILE_SIZE || "", 10) || 20 * 1024 * 1024,
   timeout_ms: parseInt(process.env.REQUEST_TIMEOUT || "", 10) || 30000,
   contact: process.env.CONTACT || undefined,
 });

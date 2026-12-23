@@ -9,7 +9,7 @@ A standalone Node.js/Express server that proxies image downloads to bypass CORS 
 - ✅ Accepts images from links without a file extension, judged by the file itself
 - ✅ Blocks private and internal addresses, including after redirects
 - ✅ A reason with every failure
-- ✅ File size limit (10MB)
+- ✅ File size limit (20MB)
 - ✅ Content type validation
 - ✅ 30-second request timeout
 - ✅ Proper caching headers
@@ -96,7 +96,7 @@ http://localhost:3000/?url=https://example.com/image.jpg
 
 ### Failures
 
-Failed requests return JSON such as `{ "error": "...", "reason": "page_link" }`. When the site sent a `Retry-After` header, as with a 429, the JSON also has `retry_after`: the number of seconds it asked us to wait.
+Failed requests return JSON such as `{ "error": "...", "reason": "page_link" }`. When the site sent a `Retry-After` header, as with a 429, the JSON also has `retry_after`: the number of seconds it asked us to wait. When a file is too large and the site gave its size, the JSON also has `file_size`, in bytes.
 
 | Reason | Meaning | Status |
 |---|---|---|
@@ -128,8 +128,8 @@ PORT=3000
 # Example: ALLOWED_ORIGINS=https://example.com,https://www.example.com
 ALLOWED_ORIGINS=https://example.com,https://www.example.com
 
-# Maximum file size in bytes (default: 10485760 = 10MB)
-MAX_FILE_SIZE=10485760
+# Maximum file size in bytes (default: 20971520 = 20MB)
+MAX_FILE_SIZE=20971520
 
 # Request timeout in milliseconds (default: 30000 = 30 seconds)
 REQUEST_TIMEOUT=30000
@@ -141,7 +141,7 @@ REQUEST_TIMEOUT=30000
 
 - **`ALLOWED_ORIGINS`** (required): Comma-separated list of allowed CORS origins. Only requests from these origins will be accepted. Example: `https://example.com,https://www.example.com`
 
-- **`MAX_FILE_SIZE`** (optional): Maximum file size in bytes. Defaults to `10485760` (10MB).
+- **`MAX_FILE_SIZE`** (optional): Maximum file size in bytes. Defaults to `20971520` (20MB).
 
 - **`REQUEST_TIMEOUT`** (optional): Request timeout in milliseconds. Defaults to `30000` (30 seconds).
 
@@ -369,7 +369,7 @@ REQUEST_TIMEOUT=30000
 - **CORS Origin Restriction**: The server only accepts requests from origins specified in `ALLOWED_ORIGINS` environment variable. Make sure to configure this properly.
 - **URL Validation**: The server only accepts HTTP/HTTPS URLs
 - **Private Addresses**: The address is checked as the connection is made, for the link and every redirect
-- **File Size Limit**: The download stops once the limit is passed (configurable via `MAX_FILE_SIZE`, default: 10MB)
+- **File Size Limit**: The download stops once the limit is passed (configurable via `MAX_FILE_SIZE`, default: 20MB)
 - **Content Type Validation**: Content type validation ensures only images are proxied
 - **Request Timeout**: Request timeout prevents hanging requests (configurable via `REQUEST_TIMEOUT`, default: 30 seconds)
 - **Environment Variables**: Sensitive configuration (like allowed origins) is stored in `.env` file, which is excluded from version control
